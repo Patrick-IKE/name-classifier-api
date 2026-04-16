@@ -8,12 +8,13 @@ app.json.sort_keys = False
 @app.route("/api/classify", methods=["GET"])
 def classify_name():
     name = request.args.get("name")
+    print("Incoming name: ", name)
 
     if name is None or name.strip() == "":
         return jsonify({"status": "error",
                         "message": "Missing or empty name parameter"}), 400
 
-    if not isinstance(name, str):
+    if not name.isalpha():
         return jsonify({"status": "error",
                         "message": "Name is not a string"}), 422
 
@@ -26,25 +27,29 @@ def classify_name():
         data = response.json()
 
         gender = data.get("gender")
-        count = data.get("count")
         probability = data.get("probability")
+        count = data.get("count")
+
+        if probability is not None:
+            probability = float(probability)
+
+        if count is not None:
+            count = int(count)
 
         if gender is None or count == 0:
             return jsonify({"status": "error",
                             "message": "No prediction available for the provided name"}), 422
 
         sample_size = count
-        is_confident = (probability >= 0.7 and sample_size >=100)
-        processed_at = datetime.now(timezone.utc).isoformat()
+
 
         return jsonify({"status": "success",
                         "data":{"name": name.lower(),
                                  "gender": gender,
-                                 "probability": probability,
-                                 "sample_size": sample_size,
-                                 "is_confident": is_confident,
-                                 "processed_at": processed_at}
-                        }), 200
+                                 "probability": float(probability),
+                                 "sample_size": int(sample_size),
+                                 "is_confident": probability >= 0.7 and count >= 100,
+                                 "processed_at": datetime.now(timezone.utc).isoformat()}}), 200
 
     except Exception:
         return jsonify({"status": "error",
